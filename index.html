@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>הגשת מסמכים רפואיים — בקרה צפון</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --ink:#16273D;
+    --ink-soft:#4A5B72;
+    --bg:#EDF1F5;
+    --card:#FFFFFF;
+    --line:#D7DEE7;
+    --accent:#155EA8;
+    --accent-deep:#0E4478;
+    --ok:#1E7F4F;
+    --err:#B3352E;
+    --tab1:#155EA8;
+    --tab2:#1E7F4F;
+    --tab3:#8A5A14;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html{height:100%}
+  body{
+    font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);
+    min-height:100%;-webkit-overflow-scrolling:touch;
+    background-image:linear-gradient(180deg,#16273D 0,#16273D 168px,var(--bg) 168px);
+    transform:translateZ(0);
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+
+  /* ── header ── */
+  header{color:#fff;padding:14px 4px 22px}
+  .unit{font-size:12px;font-weight:500;letter-spacing:.12em;color:#9FB4CC;margin-bottom:6px}
+  h1{font-size:26px;font-weight:900;line-height:1.2}
+  .sub{font-size:14px;color:#C4D2E2;margin-top:6px;font-weight:400}
+
+  /* ── card / file-tray sections ── */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(22,39,61,.07)}
+  .tray{position:relative;padding-top:22px}
+  .tab{
+    position:absolute;top:-12px;right:14px;color:#fff;font-size:12.5px;font-weight:700;
+    padding:4px 14px;border-radius:7px 7px 0 0;letter-spacing:.02em;
+  }
+  .tab.t1{background:var(--tab1)} .tab.t2{background:var(--tab2)} .tab.t3{background:var(--tab3)}
+  .tray-title{font-size:17px;font-weight:700;margin-bottom:2px}
+  .tray-note{font-size:13px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5}
+
+  label.field-label{display:block;font-size:14px;font-weight:700;margin-bottom:6px}
+  input[type=text]{
+    width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:10px;
+    font-family:inherit;font-size:16px;padding:0 14px;color:var(--ink);background:#FAFCFE;
+  }
+  input[type=text]:focus{outline:none;border-color:var(--accent);background:#fff}
+
+  .drop{
+    border:1.5px dashed #B4C2D2;border-radius:10px;background:#F7FAFD;
+    min-height:64px;display:flex;align-items:center;justify-content:center;gap:8px;
+    font-size:15px;font-weight:500;color:var(--accent);cursor:pointer;padding:12px;
+    transition:background .15s;
+  }
+  .drop:active{background:#E9F1F9}
+  .drop svg{flex:none}
+  .drop.full{display:none}
+  input[type=file]{display:none}
+
+  .thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .thumb{position:relative;width:84px;height:84px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb button{
+    position:absolute;top:0;left:0;width:44px;height:44px;border:none;background:transparent;
+    display:flex;align-items:flex-start;justify-content:flex-start;padding:4px;cursor:pointer;
+  }
+  .thumb .pdfbadge{
+    position:absolute;bottom:4px;right:4px;background:#B3352E;color:#fff;
+    font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;letter-spacing:.04em;
+  }
+  .thumb button span{
+    background:rgba(22,39,61,.82);color:#fff;width:24px;height:24px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;
+  }
+
+  /* ── submit ── */
+  .btn{
+    width:100%;min-height:54px;border:none;border-radius:12px;background:var(--accent);
+    color:#fff;font-family:inherit;font-size:17px;font-weight:700;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:10px;transition:background .15s;
+  }
+  .btn:active{background:var(--accent-deep)}
+  .btn:disabled{background:#9FB0C2;cursor:default}
+  .spin{width:20px;height:20px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
+
+  .msg{border-radius:10px;padding:12px 14px;font-size:14.5px;line-height:1.55;margin-bottom:14px;display:none}
+  .msg.err{display:block;background:#FBEEED;border:1px solid #E8C3C0;color:var(--err)}
+
+  /* ── success ── */
+  #done{display:none;text-align:center;padding:36px 20px}
+  #done .big{width:74px;height:74px;border-radius:50%;background:#E4F3EB;color:var(--ok);
+    display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:36px}
+  #done h2{font-size:22px;font-weight:900;margin-bottom:8px}
+  #done p{font-size:15px;color:var(--ink-soft);line-height:1.6}
+  #done .btn{margin-top:24px;background:#fff;color:var(--accent);border:1.5px solid var(--accent)}
+
+  .privacy{font-size:12.5px;color:var(--ink-soft);text-align:center;margin-top:18px;line-height:1.6}
+
+  @media (max-width:600px){
+    .wrap{padding:16px 12px 40px}
+    h1{font-size:22px}
+    .card{padding:16px 13px;border-radius:12px}
+    .tray-title{font-size:16px}
+    .thumb{width:76px;height:76px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="unit">מחלקת הדרכה · בקרה צפון</div>
+    <h1>הגשת מסמכים רפואיים</h1>
+    <div class="sub">תעודה רפואית, קבלות רופא וקבלת אגרת רת״א — הכול במקום אחד</div>
+  </header>
+
+  <div id="form-area">
+
+    <div class="card">
+      <label class="field-label" for="name">שם הפקח/ית</label>
+      <input type="text" id="name" autocomplete="name" placeholder="שם מלא">
+      <label class="field-label" for="email" style="margin-top:14px">כתובת מייל</label>
+      <input type="text" id="email" inputmode="email" autocomplete="email" dir="ltr" style="text-align:left" placeholder="name@example.com">
+      <div class="tray-note" style="margin:6px 0 0">לכתובת הזו יישלח אישור הגשה עם עותק של הקבצים.</div>
+    </div>
+
+    <div class="card tray">
+      <span class="tab t1">חובה</span>
+      <div class="tray-title">תעודה רפואית</div>
+      <div class="tray-note">צילום התעודה הרפואית עצמה (תמונה או PDF). תצורף לשני הקבצים.</div>
+      <label class="drop" id="drop-lic" for="file-lic">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        צילום התעודה
+      </label>
+      <input type="file" id="file-lic" accept="image/*,application/pdf">
+      <div class="thumbs" id="th-lic"></div>
+    </div>
+
+    <div class="card tray">
+      <span class="tab t2">קובץ 1</span>
+      <div class="tray-title">קבלות רופא</div>
+      <div class="tray-note">עד 3 קבלות על הבדיקות הרפואיות — תמונות או קובצי PDF. ייווצר מהן קובץ יחד עם התעודה הרפואית.</div>
+      <label class="drop" id="drop-doc" for="file-doc">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        הוספת קבלה
+      </label>
+      <input type="file" id="file-doc" accept="image/*,application/pdf" multiple>
+      <div class="thumbs" id="th-doc"></div>
+    </div>
+
+    <div class="card tray">
+      <span class="tab t2">קובץ 1 · רשות</span>
+      <div class="tray-title">קבלת בדיקת שמיעה</div>
+      <div class="tray-note">רק למי שביצע בדיקת שמיעה בנפרד מהרופא התעופתי — תמונה או PDF. תצורף לקובץ של קבלות הרופא. אפשר להשאיר ריק.</div>
+      <label class="drop" id="drop-hear" for="file-hear">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        צילום הקבלה
+      </label>
+      <input type="file" id="file-hear" accept="image/*,application/pdf">
+      <div class="thumbs" id="th-hear"></div>
+    </div>
+
+    <div class="card tray">
+      <span class="tab t3">קובץ 2</span>
+      <div class="tray-title">קבלת אגרת רת״א</div>
+      <div class="tray-note">קבלה על תשלום האגרה — תמונה או PDF. ייווצר ממנה קובץ יחד עם התעודה הרפואית.</div>
+      <label class="drop" id="drop-fee" for="file-fee">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        צילום הקבלה
+      </label>
+      <input type="file" id="file-fee" accept="image/*,application/pdf">
+      <div class="thumbs" id="th-fee"></div>
+    </div>
+
+    <div class="msg err" id="err"></div>
+
+    <button class="btn" id="send">שליחת המסמכים</button>
+    <div class="privacy">המסמכים נשלחים ישירות למחלקת ההדרכה ואינם נשמרים בשום שרת ביניים.</div>
+  </div>
+
+  <div class="card" id="done">
+    <div class="big">✓</div>
+    <h2>המסמכים נשלחו</h2>
+    <p id="done-text"></p>
+    <button class="btn" onclick="location.reload()">הגשה נוספת</button>
+  </div>
+
+</div>
+
+<script>
+/* ═══ הגדרה — הדביקו כאן את כתובת ה-Web App מ-Google Apps Script ═══ */
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwiJRsyWUawRtfK7qqpymiulxc2SPIVMH02_9TlwIxE9fZHIJt5P9UHxq8-i9GwBgj0/exec';
+/* ═══════════════════════════════════════════════════════════════════ */
+
+const MAX_DOC_RECEIPTS = 3;
+const MAX_DIM = 1800;          // הקטנת תמונות לרוחב/גובה מקסימלי
+const JPEG_Q = 0.85;
+
+const state = { lic: [], doc: [], hear: [], fee: [] };
+
+const slots = [
+  { key:'lic',  input:'file-lic',  drop:'drop-lic',  thumbs:'th-lic',  max:1 },
+  { key:'doc',  input:'file-doc',  drop:'drop-doc',  thumbs:'th-doc',  max:MAX_DOC_RECEIPTS },
+  { key:'hear', input:'file-hear', drop:'drop-hear', thumbs:'th-hear', max:1 },
+  { key:'fee',  input:'file-fee',  drop:'drop-fee',  thumbs:'th-fee',  max:1 },
+];
+
+const MAX_PDF_PAGES = 5;   // מקסימום עמודים שנקראים מכל קובץ PDF
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+/* כל פריט: { thumb, pages:[{dataUrl,w,h}], isPdf } — תמונה = עמוד אחד, PDF = כמה עמודים */
+slots.forEach(s => {
+  document.getElementById(s.input).addEventListener('change', async e => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    for (const f of files) {
+      if (state[s.key].length >= s.max) break;
+      try {
+        const item = (f.type === 'application/pdf')
+          ? await pdfToItem(f)
+          : await fileToItem(f);
+        state[s.key].push(item);
+      } catch {
+        showErr('לא הצלחנו לקרוא את אחד הקבצים. נסו לצלם שוב או לבחור קובץ אחר.');
+      }
+    }
+    render(s);
+  });
+});
+
+function render(s){
+  const box = document.getElementById(s.thumbs);
+  box.innerHTML = '';
+  state[s.key].forEach((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'thumb';
+    d.innerHTML = `<img src="${it.thumb}" alt="">`
+      + (it.isPdf ? `<span class="pdfbadge">PDF</span>` : ``)
+      + `<button type="button" aria-label="הסרה"><span>×</span></button>`;
+    d.querySelector('button').onclick = () => { state[s.key].splice(i,1); render(s); };
+    box.appendChild(d);
+  });
+  document.getElementById(s.drop).classList.toggle('full', state[s.key].length >= s.max);
+}
+
+function fileToItem(file){
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = reject;
+    r.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        const sc = Math.min(1, MAX_DIM / Math.max(w, h));
+        w = Math.round(w*sc); h = Math.round(h*sc);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = c.toDataURL('image/jpeg', JPEG_Q);
+        resolve({ thumb: dataUrl, pages: [{ dataUrl, w, h }], isPdf: false });
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+async function pdfToItem(file){
+  if (!window.pdfjsLib) throw new Error('pdfjs missing');
+  const buf = await file.arrayBuffer();
+  const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+  const n = Math.min(doc.numPages, MAX_PDF_PAGES);
+  const pages = [];
+  for (let i = 1; i <= n; i++){
+    const page = await doc.getPage(i);
+    const base = page.getViewport({ scale: 1 });
+    const scale = Math.min(2.5, Math.max(1, MAX_DIM / Math.max(base.width, base.height)));
+    const vp = page.getViewport({ scale });
+    const c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    pages.push({ dataUrl: c.toDataURL('image/jpeg', JPEG_Q), w: c.width, h: c.height });
+  }
+  if (!pages.length) throw new Error('empty pdf');
+  return { thumb: pages[0].dataUrl, pages, isPdf: true };
+}
+
+function showErr(t){
+  const el = document.getElementById('err');
+  el.textContent = t; el.style.display = 'block';
+  el.scrollIntoView({behavior:'smooth', block:'center'});
+}
+function hideErr(){ document.getElementById('err').style.display = 'none'; }
+
+/* ── בניית עמוד כותרת בעברית (canvas → תמונה, כי jsPDF לא תומך בעברית ישירות) ── */
+async function coverStrip(title, name, dateStr){
+  await document.fonts.load('900 60px Heebo');
+  await document.fonts.load('500 34px Heebo');
+  const W = 1400, H = 300;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = '#16273D'; x.fillRect(0,0,W,H);
+  x.fillStyle = '#155EA8'; x.fillRect(0,H-10,W,10);
+  x.direction = 'rtl'; x.textAlign = 'right';
+  x.fillStyle = '#9FB4CC'; x.font = '500 30px Heebo';
+  x.fillText('מחלקת הדרכה · בקרה צפון', W-56, 78);
+  x.fillStyle = '#FFFFFF'; x.font = '900 60px Heebo';
+  x.fillText(title, W-56, 158);
+  x.fillStyle = '#C4D2E2'; x.font = '500 34px Heebo';
+  x.fillText(name + '  ·  ' + dateStr, W-56, 232);
+  return { dataUrl: c.toDataURL('image/jpeg', 0.9), w: W, h: H };
+}
+
+function fit(imgW, imgH, boxW, boxH){
+  const s = Math.min(boxW/imgW, boxH/imgH);
+  return { w: imgW*s, h: imgH*s };
+}
+
+async function buildPdf(title, name, dateStr, items){
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ unit:'mm', format:'a4' });
+  const PW = 210, PH = 297, M = 10;
+
+  const strip = await coverStrip(title, name, dateStr);
+  const stripH = (strip.h/strip.w) * (PW - 2*M);
+  pdf.addImage(strip.dataUrl, 'JPEG', M, M, PW-2*M, stripH);
+
+  const pages = items.flatMap(it => it.pages);   // תמונה = עמוד, PDF = כמה עמודים
+  let first = true;
+  for (const img of pages){
+    let top = M;
+    if (first){ top = M + stripH + 6; } else { pdf.addPage(); }
+    const box = fit(img.w, img.h, PW-2*M, PH - top - M);
+    pdf.addImage(img.dataUrl, 'JPEG', (PW-box.w)/2, top, box.w, box.h);
+    first = false;
+  }
+  return pdf.output('datauristring').split(',')[1]; // base64 בלבד
+}
+
+document.getElementById('send').addEventListener('click', async () => {
+  hideErr();
+  const name = document.getElementById('name').value.trim();
+  const email = document.getElementById('email').value.trim();
+  if (!name) return showErr('נא למלא שם מלא.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return showErr('נא למלא כתובת מייל תקינה — אליה יישלח אישור ההגשה.');
+  if (!state.lic.length) return showErr('חסר צילום של התעודה הרפואית.');
+  if (!state.doc.length && !state.hear.length && !state.fee.length)
+    return showErr('נא לצרף לפחות קבלה אחת — קבלות רופא או קבלת אגרת רת״א.');
+
+  const btn = document.getElementById('send');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> מכינים את הקבצים...';
+
+  try {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('he-IL', {day:'numeric', month:'long', year:'numeric'});
+    const stamp = String(now.getMonth()+1).padStart(2,'0') + '-' + now.getFullYear();
+    const pdfs = [];
+
+    if (state.doc.length || state.hear.length){
+      pdfs.push({
+        filename: `${name} - תעודה רפואית וקבלות רופא - ${stamp}.pdf`,
+        data: await buildPdf('תעודה רפואית וקבלות רופא', name, dateStr, [...state.lic, ...state.doc, ...state.hear])
+      });
+    }
+    if (state.fee.length){
+      pdfs.push({
+        filename: `${name} - תעודה רפואית ואגרת רת״א - ${stamp}.pdf`,
+        data: await buildPdf('תעודה רפואית ואגרת רת״א', name, dateStr, [...state.lic, ...state.fee])
+      });
+    }
+
+    btn.innerHTML = '<span class="spin"></span> שולחים...';
+
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify({ name, email, date: dateStr, pdfs })
+    });
+    let out;
+    try { out = await res.json(); }
+    catch { throw new Error('SERVER_BAD_RESPONSE (status ' + res.status + ')'); }
+    if (!out.ok) throw new Error('SERVER: ' + (out.error || 'unknown'));
+
+    document.getElementById('form-area').style.display = 'none';
+    document.getElementById('done').style.display = 'block';
+    document.getElementById('done-text').textContent =
+      (pdfs.length === 2
+        ? 'שני הקבצים הועברו למחלקת ההדרכה.'
+        : 'הקובץ הועבר למחלקת ההדרכה. אם נותרה קבלה נוספת — אפשר להגיש אותה בנפרד.')
+      + ' אישור הגשה עם עותק של הקבצים נשלח אליך למייל ' + email + '.';
+    window.scrollTo({top:0, behavior:'smooth'});
+  } catch (err) {
+    showErr('השליחה נכשלה. בדקו את חיבור האינטרנט ונסו שוב. אם הבעיה נמשכת — צלמו את המסך הזה ושלחו למחלקת ההדרכה.\n[פרטים טכניים: ' + (err && err.message ? err.message : 'network/unknown') + ']');
+    btn.disabled = false;
+    btn.textContent = 'שליחת המסמכים';
+  }
+});
+</script>
+</body>
+</html>
